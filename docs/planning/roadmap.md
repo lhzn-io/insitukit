@@ -108,12 +108,38 @@ unit tests pass with the same assertions; only what the tests patch changes.
 
 - `coops.fetch(..., quality=True)` adds a `quality` column: CO-OPS's `p` (preliminary, replaced after review) or `v` (verified) for each reading. A cache should keep verified windows for good and let preliminary ones expire; forcingkit's water-level cache does from 0.17.0 (a day for preliminary).
 
+## 0.6.0: vintage archive
+
+Products built from upstream data must be reproducible, and every source insitukit reads restates history:
+
+- CO-OPS replaces preliminary (`p`) readings with verified (`v`) ones. On 2026-12-07, water level at 8461490 was
+  `p` for 2026-12-05 and `v` for 2026-06-01.
+- NDBC serves a month from the 45-day real-time file, then a monthly file, then the yearly historical file, each
+  further quality controlled. Historical files are then stable: buoy 44025's 2005, 2015 and 2024 files were last
+  modified in February of the following year.
+- ERDDAP servers rewrite records in place. NERACOOS `A01_met` is labeled "Realtime preliminary QC", its
+  `date_modified` attribute still reads 2014, and its records of 2010-06-01 carry a `time_modified` of 2026-06-16.
+
+A cache that replaces a window with its restated version cannot rebuild a product made before the change.
+`insitukit.archive.Archive` keeps every state instead:
+
+- Calendar-month partitions per source, station or dataset, product and query; a request reads whole months.
+- A partition is fetched again when its latest vintage is not settled and older than `max_age` (CO-OPS and NDBC a
+  day, ERDDAP 30 days, the current month an hour). Changed rows become a new vintage; the old one stays. Settled:
+  a past month with every CO-OPS reading verified, or every NDBC row from the yearly file. ERDDAP never settles.
+- Vintage ID `<YYYYMMDDTHHMMSSZ>-<SHA-256[:8]>` of canonical CSV. Layout
+  `<source>/archive/<item>/<vintage>/{data.csv.gz,vintage.json}`, each directory written once by rename.
+- Every frame carries `attrs["vintages"]` and `attrs["vintage_set"]`; `Archive.record` merges frames into one set
+  for a product; `pin=<set_id>` rebuilds from that set with no request.
+- `vintage.json` has a `location` field (`local` or a URI), so whole vintages can be moved to object storage on a
+  cycle; the mover is not part of the library yet. Reading an offloaded vintage raises `VintageOffloaded`.
+
 ## Later
+- Fetch-back of offloaded vintages, and an `as_of=<date>` read (the newest vintage fetched on or before a date).
 - `series` parity with lhzn-blue's own encoder, which keeps leading and trailing gaps, always uses an hourly grid,
   converts temperatures to degrees F and skips marker lists. Either `series` gains those options or the consumer
   keeps a thin wrapper.
 - Consumers' own exceedance, joint histogram and climatology code, to be compared with `stats` and folded in.
-- An optional on-disk response cache (several consumers keep their own).
 - A lookup of the nearest station of a type, so consumers can replace hand-kept station lists with a query.
 
 ## Out of scope

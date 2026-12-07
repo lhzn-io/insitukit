@@ -8,11 +8,13 @@
 - ``insitukit.series``: the compact JSON form of a regular time series, and back.
 - ``insitukit.store``: where the JSON goes (a directory, Cloudflare Workers KV or Google Cloud Storage), behind a
   guard on object names and sizes.
+- ``insitukit.archive``: a point-in-time archive of CO-OPS, NDBC and ERDDAP reads that keeps every vintage a source
+  restates, records the vintages each product used, and rebuilds from a recorded set.
 
 Call ``identify`` once at start-up so every request names your application and a contact.
 """
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 
 
 def identify(user_agent: str, application: str | None = None) -> None:
