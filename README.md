@@ -52,6 +52,21 @@ daily = stats.day_means(temp, per_day=24, digits=2, tz="America/New_York")
 hourly = series.encode(surge.resample("h").mean(), unit="m", places=3)  # {"t0": ..., "step": 3600, ...}
 ```
 
+Sources restate history: CO-OPS verifies preliminary readings, NDBC replaces real-time files with quality-controlled
+ones, and ERDDAP servers rewrite old records. To rebuild a product from the data it was made from, read through an
+archive and keep the vintage set it returns:
+
+```python
+from insitukit.archive import Archive
+
+archive = Archive("/data/insitu-archive")
+level = archive.coops("water_level", "8419870", start, end)  # latest vintage of each month
+temp = archive.erddap(server, "UNH_CML", start, end, ["temperature"])
+vintage_set = archive.record(level, temp)  # keep this ID with the product
+
+same_level = archive.coops("water_level", "8419870", start, end, pin=vintage_set)  # no request
+```
+
 ## Modules
 
 | Module | Contents |
@@ -61,6 +76,7 @@ hourly = series.encode(surge.resample("h").mean(), unit="m", places=3)  # {"t0":
 | `insitukit.ndbc` | NDBC buoys: `fetch` (standard meteorology or ADCP over a window, each month from the monthly, yearly historical or 45-day real-time file, each file downloaded once), `year` (one historical file), `currents` (first ADCP bin in m/s with east and north components), `position`, `parse`. Each column's own missing-value sentinel becomes NaN. Every function takes an optional `get` for offline tests. |
 | `insitukit.stats` | `day_means` (coverage rule), `exceedance`, `joint` (two series paired by nearest time), `climatology` (Hobday et al. 2016: 11-day window, 31-day smoothing, mean, SD, 90th percentile). |
 | `insitukit.series` | `encode` and `decode` for one series, `encode_frame` and `decode_frame` for several on one grid, `iso`. |
+| `insitukit.archive` | `Archive(root)`: CO-OPS (`coops`), NDBC (`ndbc`) and ERDDAP (`erddap`) reads through a local archive of calendar-month partitions. A month a source restates (preliminary readings verified, a real-time file replaced by a yearly one, an ERDDAP record rewritten) becomes a new vintage and the old one is kept. Each frame names the vintages it used (`attrs["vintages"]`, `attrs["vintage_set"]`); `record` writes one set for a product, and `pin=<set_id>` rebuilds from it without a request. |
 | `insitukit.store` | `Store(root, writable, max_bytes)`: JSON and bytes to a directory, `kv://<account>/<namespace>` (Cloudflare Workers KV, token in `CLOUDFLARE_API_TOKEN`) or `gs://bucket/prefix`, refusing names outside `writable` and objects over `max_bytes`. |
 
 ## Etiquette
